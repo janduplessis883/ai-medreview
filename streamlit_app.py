@@ -616,18 +616,19 @@ with tab_chat:
     else:
         # Slider to control how many reviews to include in context
         max_reviews = len(df)
-        # Default to using all reviews if under 50, otherwise use 50
-        default_reviews = min(max_reviews, 50)
-
-        num_reviews = st.slider(
-            "Number of reviews to include in context",
-            min_value=1,
-            max_value=max_reviews,
-            value=default_reviews,
-            step=1,
-            help=f"Adjust how many of the {max_reviews} filtered reviews the AI should consider. "
-                 "Lower values make responses faster but less comprehensive.",
-        )
+        if max_reviews == 1:
+            num_reviews = 1
+            st.caption("Using the only matching review.")
+        else:
+            num_reviews = st.slider(
+                "Number of reviews to include in context",
+                min_value=1,
+                max_value=max_reviews,
+                value=min(max_reviews, 50),
+                step=1,
+                help=f"Adjust how many of the {max_reviews} filtered reviews the AI should consider. "
+                     "Lower values make responses faster but less comprehensive.",
+            )
 
         # Select the most recent reviews (or all if under the limit)
         context_reviews = df.head(num_reviews)
