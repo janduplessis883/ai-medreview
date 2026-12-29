@@ -12,6 +12,7 @@ from pathlib import Path
 import pandas as pd
 import streamlit as st
 
+from ai_medreview.chat_state import sync_chat_history
 from ai_medreview.data_cleaning import deduplicate_reviews
 from ai_medreview.review_names import review_people, reviews_for_display
 from ai_medreview.presentation import (
@@ -615,6 +616,7 @@ with tab_chat:
 
     # Check if there are any reviews to chat about
     if len(df) == 0:
+        sync_chat_history(st.session_state, None)
         st.warning("No reviews match the current filters. Adjust the filters in the sidebar to chat about reviews.")
     else:
         # Slider to control how many reviews to include in context
@@ -651,9 +653,8 @@ with tab_chat:
 
         context = "\n\n---\n\n".join(context_parts)
 
-        # Initialize chat history
-        if "chat_messages" not in st.session_state:
-            st.session_state.chat_messages = []
+        sync_chat_history(st.session_state, context)
+        st.caption(f"Using the most recent {num_reviews} of {max_reviews} matching reviews.")
 
         # Display chat messages
         for message in st.session_state.chat_messages:
