@@ -1,6 +1,7 @@
 """Formatting helpers for the Streamlit dashboard."""
 
-from collections.abc import Mapping
+from collections.abc import Mapping, MutableMapping
+from datetime import date
 
 
 def format_flag_score(label: str, flagged: bool, score: float) -> str:
@@ -47,3 +48,14 @@ def review_score_progress_options(label: str) -> dict[str, object]:
         "max_value": 3,
         "format": "%d",
     }
+
+
+def applied_date_range(
+    selection: tuple[date, ...] | None,
+    default: tuple[date, date],
+    state: MutableMapping,
+) -> tuple[date, date]:
+    """Keep filtering by the previous range while the picker is incomplete."""
+    if selection and len(selection) == 2:
+        state["applied_dates"] = selection
+    return state.get("applied_dates", default)

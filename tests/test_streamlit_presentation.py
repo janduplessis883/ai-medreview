@@ -1,3 +1,5 @@
+from datetime import date
+
 import pandas as pd
 import pytest
 
@@ -71,3 +73,16 @@ def test_review_display_adds_names_only_when_enabled_without_changing_source():
         "Helpful PERSON\n\nPeople mentioned: Alice", "No names",
     ]
     assert source.iloc[0]["review"] == "Helpful PERSON"
+
+
+def test_date_filter_keeps_last_complete_range_until_both_dates_are_selected():
+    state = {}
+    default = (date(2026, 1, 1), date(2026, 12, 31))
+    week = (date(2026, 6, 1), date(2026, 6, 7))
+    next_week = (date(2026, 6, 8), date(2026, 6, 14))
+
+    assert presentation.applied_date_range((), default, state) == default
+    assert presentation.applied_date_range(week, default, state) == week
+    assert presentation.applied_date_range(next_week[:1], default, state) == week
+    assert presentation.applied_date_range((), default, state) == week
+    assert presentation.applied_date_range(next_week, default, state) == next_week

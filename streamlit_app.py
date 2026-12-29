@@ -15,6 +15,7 @@ import streamlit as st
 from ai_medreview.data_cleaning import deduplicate_reviews
 from ai_medreview.review_names import review_people, reviews_for_display
 from ai_medreview.presentation import (
+    applied_date_range,
     format_flag_score,
     format_review_scores,
     review_score_progress_options,
@@ -112,7 +113,11 @@ with st.sidebar:
 
     min_date = df_all["time"].min().date()
     max_date = df_all["time"].max().date()
-    date_range = st.date_input("Date range", value=(min_date, max_date))
+    default_dates = (min_date, max_date)
+    date_range = st.date_input("Date range", value=default_dates)
+    start, end = applied_date_range(date_range, default_dates, st.session_state)
+    if not date_range or len(date_range) < 2:
+        st.info(f"Select both dates. Still showing {start:%d %b %Y} to {end:%d %b %Y}.")
 
     surgeries = sorted(df_all["surgery"].dropna().unique())
     picked_surgeries = st.multiselect("Surgery", surgeries, default=surgeries)
@@ -148,9 +153,7 @@ with st.sidebar:
     st.caption("If report generation fails, try the other provider and generate again.")
 
 mask = df_all["surgery"].isin(picked_surgeries)
-if isinstance(date_range, tuple) and len(date_range) == 2:
-    start, end = date_range
-    mask &= (df_all["time"].dt.date >= start) & (df_all["time"].dt.date <= end)
+mask &= (df_all["time"].dt.date >= start) & (df_all["time"].dt.date <= end)
 if picked_sentiments:
     mask &= df_all["jev_sentiment"].isin(picked_sentiments)
 if picked_topics:
