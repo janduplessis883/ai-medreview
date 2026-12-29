@@ -6,6 +6,7 @@ Run:  streamlit run streamlitapp4.py
 
 from __future__ import annotations
 
+import hashlib
 import json
 from pathlib import Path
 
@@ -497,6 +498,7 @@ with tab_report:
 
     report_surgeries = sorted(df_all["surgery"].dropna().astype(str).unique())
     if not report_surgeries:
+        st.session_state.pop("monthly_report_pdf", None)
         st.warning("No surgeries are available for reporting.")
     else:
         report_surgery = st.selectbox(
@@ -512,6 +514,7 @@ with tab_report:
         )
 
         if not report_months:
+            st.session_state.pop("monthly_report_pdf", None)
             st.warning("This surgery has no valid reporting months.")
         else:
             report_month = st.selectbox(
@@ -520,16 +523,6 @@ with tab_report:
                 format_func=lambda period: period.strftime("%B %Y"),
                 key="monthly_report_month",
             )
-            active_report_key = (
-                report_selection_key(report_surgery, report_month), report_provider,
-                show_review_names,
-            )
-
-            if st.session_state.get("monthly_report_pdf_key") != active_report_key:
-                st.session_state.pop("monthly_report_pdf_bytes", None)
-                st.session_state.pop("monthly_report_pdf_filename", None)
-                st.session_state.pop("monthly_report_pdf_key", None)
-
             try:
                 report_reviews = filter_report_reviews(
                     df_all, report_surgery, report_month
@@ -539,10 +532,23 @@ with tab_report:
                 )
             except ValueError as error:
                 st.warning(str(error))
-                report_reviews = pd.DataFrame()
+                st.session_state.pop("monthly_report_pdf", None)
                 report_preview = None
 
             if report_preview is not None:
+                snapshot = report_reviews.to_json(
+                    orient="split", index=False, date_unit="ns", date_format="iso"
+                )
+                active_report_key = (
+                    report_selection_key(report_surgery, report_month),
+                    report_provider,
+                    show_review_names,
+                    hashlib.sha256(snapshot.encode("utf-8")).digest(),
+                )
+                cached_pdf = st.session_state.get("monthly_report_pdf")
+                if cached_pdf and cached_pdf[0] != active_report_key:
+                    st.session_state.pop("monthly_report_pdf", None)
+
                 st.subheader("Report preview")
                 st.caption(
                     f"{report_preview['total_reviews']:,} reviews for "
@@ -563,21 +569,15 @@ with tab_report:
                     icon=":material/picture_as_pdf:",
                     key="generate_monthly_report",
                 ):
-                    st.session_state.pop("monthly_report_pdf_bytes", None)
-                    st.session_state.pop("monthly_report_pdf_filename", None)
-                    st.session_state.pop("monthly_report_pdf_key", None)
+                    st.session_state.pop("monthly_report_pdf", None)
                     try:
                         with st.spinner(f"Analysing feedback with {report_provider} and creating your PDF report..."):
                             pdf_bytes = generate_monthly_report_pdf(
-                                df_all, report_surgery, report_month,
+                                report_reviews, report_surgery, report_month,
                                 use_groq=report_provider == "Groq",
                                 show_names=show_review_names,
                             )
-                        st.session_state["monthly_report_pdf_bytes"] = pdf_bytes
-                        st.session_state["monthly_report_pdf_filename"] = (
-                            safe_report_filename(report_surgery, report_month)
-                        )
-                        st.session_state["monthly_report_pdf_key"] = active_report_key
+                        st.session_state["monthly_report_pdf"] = (active_report_key, pdf_bytes)
                         st.success("Your monthly report is ready to download.", icon=":material/check:")
                     except Exception as error:
                         st.error(
@@ -585,15 +585,11 @@ with tab_report:
                             icon=":material/cancel:",
                         )
 
-                if (
-                    st.session_state.get("monthly_report_pdf_key")
-                    == active_report_key
-                    and st.session_state.get("monthly_report_pdf_bytes")
-                ):
+                if "monthly_report_pdf" in st.session_state:
                     st.download_button(
                         "Download PDF",
-                        data=st.session_state["monthly_report_pdf_bytes"],
-                        file_name=st.session_state["monthly_report_pdf_filename"],
+                        data=st.session_state["monthly_report_pdf"][1],
+                        file_name=safe_report_filename(report_surgery, report_month),
                         mime="application/pdf",
                         icon=":material/download:",
                         type="primary",
