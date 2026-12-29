@@ -378,7 +378,7 @@ with tab_browser:
     )
     browser = df
     if search.strip():
-        browser = df[df["review"].str.contains(search.strip(), case=False, na=False)]
+        browser = df[df["review"].str.contains(search.strip(), case=False, na=False, regex=False)]
     st.caption(f"{len(browser):,} matching reviews")
 
     event = st.dataframe(
